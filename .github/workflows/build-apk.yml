@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saaf Sheher – Report garbage</title>
+<style>
+:root{--bg:#f3f6f1;--ink:#16261c;--green:#1f6b3a;--line:#c9d6cc;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#10170f;--ink:#e8efe9;--green:#4fbf7a;--line:#2b3a2e;--card:#18221a}}
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,"Times New Roman",serif;background:var(--bg);color:var(--ink);line-height:1.5}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.9rem;margin:8px 0 4px}
+p.sub{margin:0 0 20px;opacity:.8}
+label{display:block;font-weight:bold;margin:16px 0 6px}
+input,select,textarea,button{font:inherit;width:100%;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+textarea{min-height:90px}
+button{background:var(--green);color:#fff;border:0;font-weight:bold;cursor:pointer;margin-top:12px}
+button.alt{background:transparent;color:var(--green);border:1px solid var(--green)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+#preview{max-width:100%;border-radius:6px;margin-top:10px;display:none}
+#status{font-size:.9rem;margin-top:6px;opacity:.85}
+#letter{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px;margin-top:16px;display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Saaf Sheher</h1>
+<p class="sub">Photograph garbage or a dirty street. Get a ready complaint for the right department.</p>
+
+<label for="photo">1. Photo of the problem</label>
+<input id="photo" type="file" accept="image/*" capture="environment">
+<img id="preview" alt="Preview of the photo">
+
+<label>2. Location</label>
+<button type="button" class="alt" id="gpsBtn">Use my current location</button>
+<div id="status"></div>
+<input id="address" placeholder="Area / street / landmark">
+
+<label for="dept">3. Department</label>
+<select id="dept">
+  <option>Tehsil Municipal Administration (TMA)</option>
+  <option>Cantonment Board</option>
+  <option>Municipal Corporation</option>
+  <option>Water and Sanitation Agency (WASA)</option>
+  <option>Solid Waste Management Company</option>
+</select>
+<input id="email" type="email" placeholder="Department email (optional)" style="margin-top:8px">
+
+<label for="desc">4. What is the problem?</label>
+<textarea id="desc" placeholder="Example: Garbage has been lying here for a week and is blocking the road."></textarea>
+
+<label for="name">5. Your name</label>
+<input id="name" placeholder="Your name">
+
+<button type="button" id="makeBtn">Create complaint</button>
+
+<div id="letter"></div>
+<div id="actions" style="display:none">
+  <button type="button" id="mailBtn">Send by email</button>
+  <button type="button" class="alt" id="copyBtn">Copy text</button>
+  <button type="button" class="alt" id="waBtn">Share on WhatsApp</button>
+</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let coords = null;
+
+$('photo').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const p = $('preview');
+  p.src = URL.createObjectURL(f);
+  p.style.display = 'block';
+});
+
+$('gpsBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) { $('status').textContent = 'Location is not supported on this device.'; return; }
+  $('status').textContent = 'Finding location...';
+  navigator.geolocation.getCurrentPosition(pos => {
+    coords = pos.coords;
+    $('status').textContent = 'Location found (' + coords.latitude.toFixed(5) + ', ' + coords.longitude.toFixed(5) + ').';
+  }, () => {
+    $('status').textContent = 'Could not get location. Allow location access or type the address below.';
+  }, { enableHighAccuracy: true, timeout: 15000 });
+});
+
+function buildLetter() {
+  const date = new Date().toLocaleDateString('en-GB');
+  const place = $('address').value.trim() || 'the location mentioned below';
+  const map = coords ? '\nMap location: https://maps.google.com/?q=' + coords.latitude + ',' + coords.longitude : '';
+  const desc = $('desc').value.trim() || 'Garbage and uncleanliness at this location.';
+  const name = $('name').value.trim() || 'A concerned citizen';
+  return 'To,\nThe Concerned Officer,\n' + $('dept').value + '\n\n' +
+    'Date: ' + date + '\n\nSubject: Request for cleaning at ' + place + '\n\n' +
+    'Respected Sir/Madam,\n\n' +
+    'I am writing to bring to your attention a sanitation problem at ' + place + '. ' + desc + '\n\n' +
+    'This is harmful to public health and the environment. I request you to arrange cleaning at the earliest. A photograph of the problem is attached.' + map + '\n\n' +
+    'Thank you.\n\nYours sincerely,\n' + name;
+}
+
+$('makeBtn').addEventListener('click', () => {
+  $('letter').textContent = buildLetter();
+  $('letter').style.display = 'block';
+  $('actions').style.display = 'block';
+  $('letter').scrollIntoView({ behavior: 'smooth' });
+});
+
+$('mailBtn').addEventListener('click', () => {
+  const subject = 'Complaint: garbage / cleaning request';
+  location.href = 'mailto:' + encodeURIComponent($('email').value.trim()) +
+    '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent($('letter').textContent);
+  alert('Your email app will open. Please attach the photo before sending.');
+});
+
+$('copyBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('letter').textContent); $('copyBtn').textContent = 'Copied'; }
+  catch (e) { alert('Could not copy. Select the text and copy it manually.'); }
+});
+
+$('waBtn').addEventListener('click', () => {
+  window.open('https://wa.me/?text=' + encodeURIComponent($('letter').textContent), '_blank');
+});
+</script>
+</body>
+</html>
